@@ -1,3 +1,3 @@
-import app from '../dist/app.js';
+import app from '../dist/create-app.js';
 
 export default app;
