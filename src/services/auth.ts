@@ -1,0 +1,84 @@
+import bcrypt from 'bcryptjs';
+import jwt, { type SignOptions } from 'jsonwebtoken';
+import { z } from 'zod';
+import { env } from '../config/env.js';
+import { connectDatabase } from '../config/database.js';
+import { ApiError } from '../middleware/error-handler.js';
+import { Store } from '../models/store.js';
+import { User } from '../models/user.js';
+
+export const registerSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  email: z.string().trim().email().max(254),
+  photoURL: z.string().url().optional(),
+  password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter'),
+  role: z.enum(['customer', 'manager']),
+});
+export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
+
+export interface PublicUser {
+  id: string;
+  name: string;
+  email: string;
+  photoURL: string;
+  role: 'admin' | 'manager' | 'customer';
+  status: 'active' | 'inactive';
+}
+
+function toPublicUser(user: { id: string; name: string; email: string; photoURL?: string; role: PublicUser['role']; status: PublicUser['status'] }): PublicUser {
+  return { id: user.id, name: user.name, email: user.email, photoURL: user.photoURL ?? '', role: user.role, status: user.status };
+}
+
+export function createAuthCookieToken(userId: string): string {
+  return jwt.sign({ sub: userId }, env.JWT_SECRET, { expiresIn: env.JWT_EXPIRES_IN as SignOptions['expiresIn'] });
+}
+
+export async function register(input: z.infer<typeof registerSchema>): Promise<PublicUser> {
+  await connectDatabase();
+  const passwordHash = await bcrypt.hash(input.password, 12);
+  try {
+    const user = await User.create({
+      name: input.name,
+      email: input.email.toLowerCase(),
+      photoURL: input.photoURL ?? '',
+      passwordHash,
+      role: input.role,
+    });
+    if (input.role === 'manager') {
+      await Store.create({ name: `${user.name}'s Store`, managerId: user._id });
+    }
+    return toPublicUser(user);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      throw new ApiError(409, 'An account with this email already exists');
+    }
+    throw error;
+  }
+}
+
+export async function login(input: z.infer<typeof loginSchema>): Promise<PublicUser> {
+  await connectDatabase();
+  const user = await User.findOne({ email: input.email.toLowerCase() }).select('+passwordHash');
+  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+    throw new ApiError(401, 'Invalid email or password');
+  }
+  if (user.status !== 'active') throw new ApiError(403, 'This account is inactive');
+  return toPublicUser(user);
+}
+
+export async function getCurrentUser(token: string | undefined): Promise<PublicUser> {
+  if (!token) throw new ApiError(401, 'Authentication required');
+  let userId: string;
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET);
+    if (typeof payload === 'string' || typeof payload.sub !== 'string') throw new Error('Invalid token');
+    userId = payload.sub;
+  } catch {
+    throw new ApiError(401, 'Authentication required');
+  }
+  await connectDatabase();
+  const user = await User.findById(userId);
+  if (!user) throw new ApiError(401, 'Authentication required');
+  if (user.status !== 'active') throw new ApiError(403, 'This account is inactive');
+  return toPublicUser(user);
+}
