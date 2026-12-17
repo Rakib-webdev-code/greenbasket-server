@@ -1,11 +1,20 @@
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
-import express from 'express';
-import helmet from 'helmet';
+import express, { type RequestHandler } from 'express';
+import * as helmetModule from 'helmet';
 import { env } from './config/env.js';
 import { sendSuccess } from './lib/response.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
+
+type HelmetFactory = (options?: Record<string, unknown>) => RequestHandler;
+
+// Vercel's TypeScript check can't see helmet's default export as callable.
+// This works for both ESM and CommonJS builds without relying on its typings.
+const helmetCandidate = helmetModule as unknown as HelmetFactory & {
+  default?: HelmetFactory;
+};
+const helmet: HelmetFactory = helmetCandidate.default ?? helmetCandidate;
 
 const app = express();
 
