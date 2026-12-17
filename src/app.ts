@@ -7,7 +7,7 @@ import { sendSuccess } from './lib/response.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
 
-export const app = express();
+const app = express();
 
 app.set('trust proxy', 1);
 app.use(helmet());
@@ -22,3 +22,5 @@ app.get('/api/health', (_request, response) => {
 
 app.use(notFoundHandler);
 app.use(errorHandler);
+
+export { app };
