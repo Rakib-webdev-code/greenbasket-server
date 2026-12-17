@@ -1,0 +1,35 @@
+import type { RequestHandler } from 'express';
+import { env } from '../config/env.js';
+import { sendSuccess } from '../lib/response.js';
+import { createAuthCookieToken, getCurrentUser, login, loginSchema, register, registerSchema } from '../services/auth.js';
+
+const cookieOptions = {
+  httpOnly: true,
+  secure: env.NODE_ENV === 'production',
+  sameSite: 'lax' as const,
+  path: '/',
+};
+
+export const registerController: RequestHandler = async (request, response) => {
+  const input = registerSchema.parse(request.body);
+  const user = await register(input);
+  response.cookie('token', createAuthCookieToken(user.id), cookieOptions);
+  sendSuccess(response, { user }, 'Account created', 201);
+};
+
+export const loginController: RequestHandler = async (request, response) => {
+  const input = loginSchema.parse(request.body);
+  const user = await login(input);
+  response.cookie('token', createAuthCookieToken(user.id), cookieOptions);
+  sendSuccess(response, { user }, 'Logged in');
+};
+
+export const logoutController: RequestHandler = (_request, response) => {
+  response.clearCookie('token', cookieOptions);
+  sendSuccess(response, {}, 'Logged out');
+};
+
+export const meController: RequestHandler = async (request, response) => {
+  const user = await getCurrentUser(request.cookies.token as string | undefined);
+  sendSuccess(response, { user });
+};

@@ -6,6 +6,7 @@ import { env } from './config/env.js';
 import { sendSuccess } from './lib/response.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
+import { authRouter } from './routes/auth.js';
 
 type HelmetFactory = (options?: Record<string, unknown>) => RequestHandler;
 
@@ -28,6 +29,8 @@ app.use('/api', apiRateLimit);
 app.get('/api/health', (_request, response) => {
   sendSuccess(response, { status: 'ok' });
 });
+
+app.use('/api/auth', authRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
