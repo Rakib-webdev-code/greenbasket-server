@@ -2,6 +2,8 @@ import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { z } from 'zod';
 import { OAuth2Client } from 'google-auth-library';
+import { createHash, randomBytes } from 'node:crypto';
+import nodemailer from 'nodemailer';
 import { env } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
 import { ApiError } from '../middleware/error-handler.js';
@@ -18,6 +20,39 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
 export const googleLoginSchema = z.object({ idToken: z.string().min(1), role: z.enum(['customer', 'manager']).default('customer') });
 const googleClient = new OAuth2Client();
+export const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) });
+export const resetPasswordSchema = z.object({ token: z.string().min(1), password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter') });
+export const FORGOT_PASSWORD_MESSAGE = 'If an account exists for that email, password reset instructions have been sent.';
+
+function makeResetMailer() {
+  if (!env.SMTP_HOST || !env.SMTP_PORT || !env.SMTP_USER || !env.SMTP_PASS || !env.MAIL_FROM) return null;
+  return nodemailer.createTransport({ host: env.SMTP_HOST, port: env.SMTP_PORT, secure: env.SMTP_PORT === 465, auth: { user: env.SMTP_USER, pass: env.SMTP_PASS } });
+}
+
+export async function requestPasswordReset(email: string): Promise<void> {
+  await connectDatabase();
+  const user = await User.findOne({ email: email.toLowerCase() }).select('+passwordHash');
+  if (!user?.passwordHash) return;
+  const token = randomBytes(32).toString('hex');
+  user.resetTokenHash = createHash('sha256').update(token).digest('hex');
+  user.resetTokenExpires = new Date(Date.now() + 15 * 60 * 1000);
+  await user.save();
+  const link = `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(token)}`;
+  const mailer = makeResetMailer();
+  if (mailer) await mailer.sendMail({ from: env.MAIL_FROM, to: user.email, subject: 'Reset your GreenBasket password', text: `Reset your password within 15 minutes: ${link}` });
+  else if (env.NODE_ENV === 'development') console.info(`GreenBasket password reset link for ${user.email}: ${link}`);
+}
+
+export async function resetPassword(token: string, password: string): Promise<void> {
+  await connectDatabase();
+  const tokenHash = createHash('sha256').update(token).digest('hex');
+  const user = await User.findOne({ resetTokenHash: tokenHash, resetTokenExpires: { $gt: new Date() } }).select('+resetTokenHash +resetTokenExpires');
+  if (!user) throw new ApiError(400, 'Password reset token is invalid or expired');
+  user.passwordHash = await bcrypt.hash(password, 12);
+  user.resetTokenHash = undefined;
+  user.resetTokenExpires = undefined;
+  await user.save();
+}
 
 export interface PublicUser {
   id: string;

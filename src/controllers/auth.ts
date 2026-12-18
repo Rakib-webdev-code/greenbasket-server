@@ -1,7 +1,7 @@
 import type { RequestHandler } from 'express';
 import { env } from '../config/env.js';
 import { sendSuccess } from '../lib/response.js';
-import { createAuthCookieToken, getCurrentUser, googleLogin, googleLoginSchema, login, loginSchema, register, registerSchema } from '../services/auth.js';
+import { createAuthCookieToken, FORGOT_PASSWORD_MESSAGE, forgotPasswordSchema, getCurrentUser, googleLogin, googleLoginSchema, login, loginSchema, register, registerSchema, requestPasswordReset, resetPassword, resetPasswordSchema } from '../services/auth.js';
 
 const cookieOptions = {
   httpOnly: true,
@@ -29,6 +29,18 @@ export const googleLoginController: RequestHandler = async (request, response) =
   const user = await googleLogin(input);
   response.cookie('token', createAuthCookieToken(user.id), cookieOptions);
   sendSuccess(response, { user }, 'Logged in');
+};
+
+export const forgotPasswordController: RequestHandler = async (request, response) => {
+  const { email } = forgotPasswordSchema.parse(request.body);
+  await requestPasswordReset(email);
+  sendSuccess(response, {}, FORGOT_PASSWORD_MESSAGE);
+};
+
+export const resetPasswordController: RequestHandler = async (request, response) => {
+  const { token, password } = resetPasswordSchema.parse(request.body);
+  await resetPassword(token, password);
+  sendSuccess(response, {}, 'Password reset successfully');
 };
 
 export const logoutController: RequestHandler = (_request, response) => {
