@@ -5,6 +5,8 @@ const userSchema = new Schema({
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   passwordHash: { type: String, select: false },
   googleId: { type: String, sparse: true, unique: true },
+  resetTokenHash: { type: String, select: false },
+  resetTokenExpires: { type: Date, select: false },
   photoURL: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'manager', 'customer'], required: true, default: 'customer' },
   status: { type: String, enum: ['active', 'inactive'], default: 'active', required: true },
