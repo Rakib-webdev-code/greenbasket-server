@@ -3,7 +3,8 @@ import { model, models, Schema, type InferSchemaType } from 'mongoose';
 const userSchema = new Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
-  passwordHash: { type: String, required: true, select: false },
+  passwordHash: { type: String, select: false },
+  googleId: { type: String, sparse: true, unique: true },
   photoURL: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'manager', 'customer'], required: true, default: 'customer' },
   status: { type: String, enum: ['active', 'inactive'], default: 'active', required: true },
