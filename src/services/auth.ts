@@ -1,6 +1,7 @@
 import bcrypt from 'bcryptjs';
 import jwt, { type SignOptions } from 'jsonwebtoken';
 import { z } from 'zod';
+import { OAuth2Client } from 'google-auth-library';
 import { env } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
 import { ApiError } from '../middleware/error-handler.js';
@@ -15,6 +16,8 @@ export const registerSchema = z.object({
   role: z.enum(['customer', 'manager']),
 });
 export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
+export const googleLoginSchema = z.object({ idToken: z.string().min(1), role: z.enum(['customer', 'manager']).default('customer') });
+const googleClient = new OAuth2Client();
 
 export interface PublicUser {
   id: string;
@@ -81,4 +84,34 @@ export async function getCurrentUser(token: string | undefined): Promise<PublicU
   if (!user) throw new ApiError(401, 'Authentication required');
   if (user.status !== 'active') throw new ApiError(403, 'This account is inactive');
   return toPublicUser(user);
+}
+
+export async function googleLogin(input: z.infer<typeof googleLoginSchema>): Promise<PublicUser> {
+  if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503, 'Google sign-in is not configured');
+  let payload;
+  try {
+    payload = (await googleClient.verifyIdToken({ idToken: input.idToken, audience: env.GOOGLE_CLIENT_ID })).getPayload();
+  } catch {
+    throw new ApiError(401, 'Invalid Google ID token');
+  }
+  if (!payload?.sub || !payload.email || !payload.email_verified) throw new ApiError(401, 'Google account email is not verified');
+  await connectDatabase();
+  const existing = await User.findOne({ $or: [{ googleId: payload.sub }, { email: payload.email.toLowerCase() }] });
+  if (existing) {
+    if (existing.status !== 'active') throw new ApiError(403, 'This account is inactive');
+    return toPublicUser(existing);
+  }
+  try {
+    const user = await User.create({ name: payload.name?.trim() || payload.email, email: payload.email.toLowerCase(), photoURL: payload.picture ?? '', googleId: payload.sub, role: input.role });
+    if (input.role === 'manager') await Store.create({ name: `${user.name}'s Store`, managerId: user._id });
+    return toPublicUser(user);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === 11000) {
+      const racedUser = await User.findOne({ email: payload.email.toLowerCase() });
+      if (racedUser?.status === 'active') return toPublicUser(racedUser);
+      if (racedUser) throw new ApiError(403, 'This account is inactive');
+      throw new ApiError(409, 'Unable to create Google account');
+    }
+    throw error;
+  }
 }
