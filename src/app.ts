@@ -7,6 +7,8 @@ import { sendSuccess } from './lib/response.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { apiRateLimit } from './middleware/rate-limit.js';
 import { authRouter } from './routes/auth.js';
+import { catalogRouter } from './routes/catalog.js';
+import { uploadRouter } from './routes/uploads.js';
 
 type HelmetFactory = (options?: Record<string, unknown>) => RequestHandler;
 
@@ -31,6 +33,8 @@ app.get('/api/health', (_request, response) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api', catalogRouter);
+app.use('/api/upload', uploadRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
