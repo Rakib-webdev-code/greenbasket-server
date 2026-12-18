@@ -1,5 +1,6 @@
-import { model, models, Schema, type InferSchemaType } from 'mongoose';
+import mongoose, { type InferSchemaType } from 'mongoose';
 
+const { model, models, Schema } = mongoose;
 const userSchema = new Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
