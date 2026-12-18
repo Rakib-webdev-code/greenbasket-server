@@ -71,6 +71,9 @@ async function seed(): Promise<void> {
     const storeId = storeIds[index % storeIds.length];
     const category = categoryIds.get(item.category);
     if (!category) throw new Error(`Missing category: ${item.category}`);
+        if (item.discountPrice && item.discountPrice >= item.price) {
+      throw new Error(`Bad seed data: ${item.name} discountPrice must be lower than price`);
+    }
     await Product.updateOne({ name: item.name, storeId }, { $set: {
       name: item.name, description: `Fresh ${item.name.toLowerCase()}, selected for everyday Bangladeshi meals.`,
       image: `https://images.unsplash.com/${item.image}?auto=format&fit=crop&w=900&q=80`, category, storeId,
