@@ -15,3 +15,11 @@ export const passwordResetRateLimit = rateLimit({
   legacyHeaders: false,
   message: { success: false, message: 'Too many password reset attempts. Please try again later.' },
 });
+
+export const imageUploadRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many image uploads. Please try again later.' },
+});
