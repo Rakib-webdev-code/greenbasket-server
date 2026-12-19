@@ -30,6 +30,8 @@ const envSchema = z.object({
   SSLC_STORE_ID: optionalText,
   SSLC_STORE_PASSWORD: optionalText,
   SSLC_IS_LIVE: optionalBoolean,
+  GEMINI_API_KEY: optionalText,
+  GEMINI_MODEL: optionalText,
 });
 
 const result = envSchema.safeParse(process.env);
