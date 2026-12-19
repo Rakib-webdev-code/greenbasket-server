@@ -18,6 +18,7 @@ import { paymentsRouter } from './routes/payments.js';
 import { adminRouter } from './routes/admin.js';
 import { customerRouter } from './routes/customer.js';
 import { usersRouter } from './routes/users.js';
+import { aiRouter } from './routes/ai.js';
 
 type HelmetFactory = (options?: Record<string, unknown>) => RequestHandler;
 
@@ -67,6 +68,7 @@ app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/customer', customerRouter);
 app.use('/api/users', usersRouter);
+app.use('/api/ai', aiRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
