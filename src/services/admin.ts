@@ -29,7 +29,7 @@ export async function setManagerStatus(id:string,status:z.infer<typeof managerSt
   return manager;
 }
 const transactionStatus=z.enum(['paid','unpaid','failed','cancelled']);
-export const adminTransactionQuery=z.object({status:transactionStatus.optional(),page:z.coerce.number().int().min(1).default(1),limit:z.coerce.number().int().min(1).max(50).default(10)}).strict();
+export const adminTransactionQuery=z.object({status:transactionStatus.optional(),page:z.coerce.number().int().min(1).max(10000).default(1),limit:z.coerce.number().int().min(1).max(50).default(10)}).strict();
 type TransactionRow={tranId:string;orderNos:string[];customer:{name:string;email:string};amount:number;method:'cod'|'sslcommerz';status:'paid'|'unpaid'|'failed'|'cancelled';createdAt:Date;paidAt?:Date};
 export async function listAdminTransactions(input:z.infer<typeof adminTransactionQuery>){
   const match:Record<string,unknown>={};if(input.status)match.status=input.status;

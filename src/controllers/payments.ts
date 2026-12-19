@@ -5,7 +5,6 @@ import { sendSuccess } from '../lib/response.js';
 import { ApiError } from '../middleware/error-handler.js';
 import { completeSuccessfulPayment,failPayment,getPaymentStatus,type CallbackFields } from '../services/payments.js';
 
-const optionalAmount = z.preprocess((value)=>value===''||value===undefined?undefined:value,z.coerce.number().positive().optional());
 const callbackSchema = z.object({
   tran_id: z.string().trim().min(1).max(30), val_id: z.string().trim().max(50).optional(), amount: z.preprocess((value)=>value===''||value===undefined?undefined:value,z.coerce.number().positive().max(100000000).optional()), currency: z.string().max(3).optional(), bank_tran_id: z.string().max(80).optional(), status: z.string().max(20).optional(),
 }).passthrough();
@@ -46,7 +45,7 @@ export const paymentIpnController: RequestHandler = async(req,res) => {
   if(status!=='paid' && status!=='failed' && status!=='cancelled') throw new ApiError(409,'Payment is no longer payable');
   sendSuccess(res,{received:true,status});
 };
-const statusParams=z.object({tranId:z.string().min(1).max(200)});
+const statusParams=z.object({tranId:z.string().trim().min(1).max(30)}).strict();
 export const paymentStatusController: RequestHandler = async(req,res) => {
   const {tranId}=statusParams.parse(req.params);
   sendSuccess(res,{transaction:await getPaymentStatus(tranId,req.user!.id)});

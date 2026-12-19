@@ -12,8 +12,8 @@ import type { WithId } from '../lib/types.js';
 export const storeInput = z.object({ name: z.string().trim().min(1).max(120).optional(), address: z.string().trim().max(500).optional(), description: z.string().trim().max(2000).optional() }).strict();
 const productFields = {
   name: z.string().trim().min(1).max(160), description: z.string().trim().min(1).max(4000), image: z.string().url().max(2048),
-  category: z.string().refine(mongoose.isValidObjectId, 'Invalid category id'), price: z.number().positive(),
-  discountPrice: z.number().nonnegative().nullable().optional(), unit: z.string().trim().min(1).max(40), stock: z.number().int().nonnegative(),
+  category: z.string().refine(mongoose.isValidObjectId, 'Invalid category id'), price: z.number().positive().max(100000000),
+  discountPrice: z.number().nonnegative().max(100000000).nullable().optional(), unit: z.string().trim().min(1).max(40), stock: z.number().int().nonnegative().max(10000000),
 };
 export const createProductInput = z.object(productFields).strict().superRefine((value, ctx) => {
   if (value.discountPrice != null && value.discountPrice >= value.price) ctx.addIssue({ code: 'custom', path: ['discountPrice'], message: 'Discount price must be lower than price' });

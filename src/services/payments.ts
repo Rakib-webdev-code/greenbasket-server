@@ -115,7 +115,8 @@ export async function failPayment(fields: CallbackFields, status: 'failed'|'canc
   return (await Transaction.findById(transaction._id).select('status'))?.status ?? status;
 }
 export async function getPaymentStatus(tranId: string, customerId: string) {
-  const transaction = await Transaction.findOne({ tranId, customerId }).select('tranId orderNos amount method status paidAt createdAt').lean();
+  type PaymentStatusRow = { tranId: string; orderNos: string[]; amount: number; method: 'cod'|'sslcommerz'; status: 'paid'|'unpaid'|'failed'|'cancelled'; paidAt?: Date; createdAt: Date };
+  const transaction = await Transaction.findOne({ tranId, customerId }).select('tranId orderNos amount method status paidAt createdAt').lean<PaymentStatusRow|null>();
   if (!transaction) throw new ApiError(404, 'Payment transaction not found');
   return transaction;
 }

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { computeTotals } from '../lib/pricing.js';
+import { computeTotals, roundMoney } from '../lib/pricing.js';
 import { ApiError } from '../middleware/error-handler.js';
 import { Cart } from '../models/cart.js';
 import { Product } from '../models/product.js';
@@ -30,7 +30,7 @@ export async function getCustomerCart(userId: string) {
   const items = liveItems.map(({ productId, quantity, product }: { productId: mongoose.Types.ObjectId; quantity: number; product: ProductWithStore }) => {
     const store = product.storeId;
     const unitPrice = product.discountPrice ?? product.price;
-    return { product: { id: product._id, name: product.name, image: product.image, unit: product.unit, price: product.price, discountPrice: product.discountPrice, stock: product.stock, store: { id: store._id, name: store.name } }, quantity, lineTotal: unitPrice * quantity };
+    return { product: { id: product._id, name: product.name, image: product.image, unit: product.unit, price: product.price, discountPrice: product.discountPrice, stock: product.stock, store: { id: store._id, name: store.name } }, quantity, lineTotal: roundMoney(unitPrice * quantity) };
   });
   return { items, ...computeTotals(liveItems.map(({ product, quantity }: { product: ProductWithStore; quantity: number }) => ({ price: product.price, discountPrice: product.discountPrice, quantity }))) };
 }

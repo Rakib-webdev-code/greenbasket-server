@@ -5,7 +5,7 @@ import { createProductInput, createManagerProduct, deleteManagerProduct, getMana
 import { listManagerOrders, managerOrderQuery, managerOrderStatusInput, updateManagerOrderStatus } from '../services/orders.js';
 import { managerOverview } from '../services/manager-overview.js';
 
-const idParams = z.object({ id: z.union([z.string(), z.array(z.string())]).transform((id) => Array.isArray(id) ? id[0] : id).pipe(z.string().min(1)) });
+const idParams = z.object({ id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid id') }).strict();
 const managerId = (request: Parameters<RequestHandler>[0]) => request.user!.id;
 export const getStoreController: RequestHandler = async (req, res) => sendSuccess(res, { store: await getManagerStore(managerId(req)) });
 export const patchStoreController: RequestHandler = async (req, res) => sendSuccess(res, { store: await updateManagerStore(managerId(req), storeInput.parse(req.body)) });

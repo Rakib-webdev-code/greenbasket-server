@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
-import { computeTotals } from '../lib/pricing.js';
+import { computeTotals, roundMoney } from '../lib/pricing.js';
 import { ApiError } from '../middleware/error-handler.js';
 import { Cart } from '../models/cart.js';
 import { Order } from '../models/order.js';
@@ -77,14 +77,14 @@ export async function createCheckout(customerId: string, input: CheckoutInput) {
     const orders = [];
     let first = true;
     for (const [storeId, group] of grouped) {
-      const subtotal = group.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0);
-      const discount = group.reduce((sum, { product, quantity }) => sum + (product.price - (product.discountPrice ?? product.price)) * quantity, 0);
+      const subtotal = roundMoney(group.reduce((sum, { product, quantity }) => sum + product.price * quantity, 0));
+      const discount = roundMoney(group.reduce((sum, { product, quantity }) => sum + (product.price - (product.discountPrice ?? product.price)) * quantity, 0));
       const deliveryCharge = first ? totals.deliveryCharge : 0;
       first = false;
       const order = await Order.create({
         orderNo: await newOrderNo(), customerId: customerObjectId, storeId: new mongoose.Types.ObjectId(storeId), tranId,
         items: group.map(({ product, quantity }) => ({ productId: product._id, name: product.name, image: product.image, unit: product.unit, price: product.price, ...(product.discountPrice == null ? {} : { discountPrice: product.discountPrice }), quantity })),
-        subtotal, discount, deliveryCharge, total: subtotal - discount + deliveryCharge,
+        subtotal, discount, deliveryCharge, total: roundMoney(subtotal - discount + deliveryCharge),
         delivery: { name: input.name, phone: input.phone, address: input.address }, paymentMethod: input.paymentMethod, paymentStatus: 'unpaid', status: 'pending',
       });
       createdOrders.push(order._id);

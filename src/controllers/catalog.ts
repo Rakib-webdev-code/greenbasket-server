@@ -12,6 +12,6 @@ export const productsController: RequestHandler = async (req, res) => {
 export const featuredController: RequestHandler = async (_req, res) => sendSuccess(res, { items: await featuredProducts() });
 export const offersController: RequestHandler = async (_req, res) => sendSuccess(res, { items: await offerProducts() });
 export const productDetailsController: RequestHandler = async (req, res) => {
-  const { id } = z.object({ id: z.string() }).parse(req.params);
+  const { id } = z.object({ id: z.string().regex(/^[a-f\d]{24}$/i, 'Invalid product id') }).strict().parse(req.params);
   sendSuccess(res, { product: await productById(id) });
 };

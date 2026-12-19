@@ -15,14 +15,14 @@ export const registerSchema = z.object({
   name: z.string().trim().min(1).max(100),
   email: z.string().trim().email().max(254),
   photoURL: z.string().url().optional(),
-  password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter'),
+  password: z.string().min(6).max(128).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter'),
   role: z.enum(['customer', 'manager']),
 }).strict();
-export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) }).strict();
+export const loginSchema = z.object({ email: z.string().trim().email().max(254), password: z.string().min(1).max(128) }).strict();
 export const googleLoginSchema = z.object({ idToken: z.string().min(1).max(10000), role: z.enum(['customer', 'manager']).default('customer') }).strict();
 const googleClient = new OAuth2Client();
 export const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) }).strict();
-export const resetPasswordSchema = z.object({ token: z.string().min(1).max(200), password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter') }).strict();
+export const resetPasswordSchema = z.object({ token: z.string().min(1).max(200), password: z.string().min(6).max(128).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter') }).strict();
 export const FORGOT_PASSWORD_MESSAGE = 'If an account exists for that email, password reset instructions have been sent.';
 
 function makeResetMailer() {

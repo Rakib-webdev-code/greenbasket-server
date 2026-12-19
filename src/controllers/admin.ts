@@ -5,7 +5,7 @@ import { adminTransactionQuery, listAdminManagers, listAdminTransactions, manage
 import { z } from 'zod';
 export const adminOverviewController: RequestHandler = async (_req,res)=>sendSuccess(res,await adminOverview());
 export const adminManagersController: RequestHandler = async (_req,res)=>sendSuccess(res,{items:await listAdminManagers()});
-const idParams=z.object({id:z.union([z.string(),z.array(z.string())]).transform(value=>Array.isArray(value)?value[0]:value).pipe(z.string().min(1))});
+const idParams=z.object({id:z.string().regex(/^[a-f\d]{24}$/i,'Invalid manager id')}).strict();
 export const adminManagerStatusController: RequestHandler = async (req,res)=>{
   const {id}=idParams.parse(req.params);
   const {status}=managerStatusInput.parse(req.body);
