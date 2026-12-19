@@ -18,11 +18,7 @@ const productFields = {
 export const createProductInput = z.object(productFields).strict().superRefine((value, ctx) => {
   if (value.discountPrice != null && value.discountPrice >= value.price) ctx.addIssue({ code: 'custom', path: ['discountPrice'], message: 'Discount price must be lower than price' });
 });
-export const updateProductInput = z.object({
-  name: productFields.name.optional(), description: productFields.description.optional(), image: productFields.image.optional(),
-  category: productFields.category.optional(), price: productFields.price.optional(), discountPrice: productFields.discountPrice,
-  unit: productFields.unit.optional(), stock: productFields.stock.optional(),
-}).strict();
+export const updateProductInput = z.object(productFields).partial().strict();
 export const productQuery = z.object({ q: z.string().trim().max(100).optional(), availability: z.enum(['in_stock', 'low_stock', 'out_of_stock']).optional() }).strict();
 
 type ProductWithCategory = WithId<Omit<ProductDocument, 'category' | 'storeId'>> & { category: WithId<CategoryDocument>; storeId: mongoose.Types.ObjectId };
@@ -74,9 +70,11 @@ export async function updateManagerProduct(managerId: string, id: string, input:
   if (discountPrice != null && discountPrice >= price) throw new ApiError(400, 'Discount price must be lower than price');
   if (input.category && !await Category.exists({ _id: input.category })) throw new ApiError(400, 'Category not found');
   const updates = { ...input };
-  if (input.discountPrice === null) delete updates.discountPrice;
-  else if (input.discountPrice !== undefined) updates.discountPrice = input.discountPrice;
-  const saved = await Product.findOneAndUpdate({ _id: product._id, storeId: product.storeId }, { $set: updates }, { new: true, runValidators: true }).populate<{ category: WithId<CategoryDocument> }>('category', 'name slug').lean<ProductWithCategory | null>();
+  delete updates.discountPrice;
+  const update = input.discountPrice === null
+    ? { $set: updates, $unset: { discountPrice: 1 } }
+    : { $set: { ...updates, ...(input.discountPrice === undefined ? {} : { discountPrice: input.discountPrice }) } };
+  const saved = await Product.findOneAndUpdate({ _id: product._id, storeId: product.storeId }, update, { new: true, runValidators: true }).populate<{ category: WithId<CategoryDocument> }>('category', 'name slug').lean<ProductWithCategory | null>();
   if (!saved) throw new ApiError(404, 'Product not found');
   return withAvailability(saved);
 }

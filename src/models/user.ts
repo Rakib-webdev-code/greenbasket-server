@@ -14,4 +14,4 @@ const userSchema = new Schema({
 }, { timestamps: true });
 
 export type UserDocument = InferSchemaType<typeof userSchema>;
-export const User: mongoose.Model<UserDocument> = (models.User ?? model<UserDocument>('User', userSchema)) as mongoose.Model<UserDocument>;
+export const User = (models.User as mongoose.Model<UserDocument> | undefined) ?? model<UserDocument>('User', userSchema);
