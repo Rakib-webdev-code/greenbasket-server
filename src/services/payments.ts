@@ -78,7 +78,11 @@ async function cancelOrdersAndRestoreStock(orderIds: mongoose.Types.ObjectId[]) 
 }
 export async function completeSuccessfulPayment(fields: CallbackFields) {
   const transaction = await transactionForCallback(fields.tranId);
-  if (transaction.status === 'paid') return 'paid' as const;
+  if (transaction.status === 'paid') {
+    await Order.updateMany({ tranId: fields.tranId, status: { $ne: 'cancelled' } }, { $set: { paymentStatus: 'paid' } });
+    await Cart.updateOne({ userId: transaction.customerId }, { $set: { items: [] } });
+    return 'paid' as const;
+  }
   if (transaction.status !== 'unpaid') return transaction.status;
   const validation = await validateGateway(fields, transaction.amount);
   const changed = await Transaction.updateOne({ _id: transaction._id, status: 'unpaid' }, { $set: { status: 'paid', valId: validation.val_id ?? fields.valId, bankTranId: validation.bank_tran_id ?? fields.bankTranId, paidAt: new Date(), gatewayResponse: safeGatewayResponse(validation) } });
@@ -91,6 +95,10 @@ export async function completeSuccessfulPayment(fields: CallbackFields) {
 }
 export async function failPayment(fields: CallbackFields, status: 'failed'|'cancelled') {
   const transaction = await transactionForCallback(fields.tranId);
+  if (transaction.status === 'failed' || transaction.status === 'cancelled') {
+    await cancelOrdersAndRestoreStock(transaction.orderIds);
+    return transaction.status;
+  }
   if (transaction.status !== 'unpaid') return transaction.status;
   if (fields.amount !== undefined && Math.abs(fields.amount - transaction.amount) > 0.01) throw new ApiError(400, 'Payment amount does not match transaction');
   const changed = await Transaction.updateOne({ _id: transaction._id, status: 'unpaid' }, { $set: { status, gatewayResponse: safeGatewayResponse({ ...fields, status }) } });

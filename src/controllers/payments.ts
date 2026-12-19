@@ -25,13 +25,15 @@ export const paymentSuccessController: RequestHandler = async(req,res) => {
 };
 export const paymentFailController: RequestHandler = async(req,res) => {
   let fields: CallbackFields|undefined;
-  try { fields=callbackFields(req.body); await failPayment(fields,'failed'); } catch { /* Always return the shopper to the failure result page. */ }
-  res.redirect(303,clientResult('fail',fields?.tranId));
+  let path: 'success'|'fail'|'cancel'='fail';
+  try { fields=callbackFields(req.body); const status=await failPayment(fields,'failed'); path=status==='paid'?'success':status==='cancelled'?'cancel':'fail'; } catch { /* Always return the shopper to a payment result page. */ }
+  res.redirect(303,clientResult(path,fields?.tranId));
 };
 export const paymentCancelController: RequestHandler = async(req,res) => {
   let fields: CallbackFields|undefined;
-  try { fields=callbackFields(req.body); await failPayment(fields,'cancelled'); } catch { /* Always return the shopper to the cancellation result page. */ }
-  res.redirect(303,clientResult('cancel',fields?.tranId));
+  let path: 'success'|'fail'|'cancel'='cancel';
+  try { fields=callbackFields(req.body); const status=await failPayment(fields,'cancelled'); path=status==='paid'?'success':status==='failed'?'fail':'cancel'; } catch { /* Always return the shopper to a payment result page. */ }
+  res.redirect(303,clientResult(path,fields?.tranId));
 };
 export const paymentIpnController: RequestHandler = async(req,res) => {
   const fields=callbackFields(req.body);

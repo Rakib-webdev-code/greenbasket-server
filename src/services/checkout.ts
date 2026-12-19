@@ -1,4 +1,4 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import mongoose from 'mongoose';
 import { computeTotals } from '../lib/pricing.js';
 import { ApiError } from '../middleware/error-handler.js';
@@ -73,7 +73,7 @@ export async function createCheckout(customerId: string, input: CheckoutInput) {
       decremented.push({ productId: product._id, quantity });
     }
 
-    const tranId = `GB-${randomUUID()}`;
+    const tranId = `GB-${Date.now()}-${randomBytes(5).toString('hex').toUpperCase()}`;
     const orders = [];
     let first = true;
     for (const [storeId, group] of grouped) {
