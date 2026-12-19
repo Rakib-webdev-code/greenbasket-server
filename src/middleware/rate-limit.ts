@@ -5,7 +5,16 @@ export const apiRateLimit = rateLimit({
   limit: 100,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  skip: (request) => request.method === 'POST' && /^\/payments\/(success|fail|cancel|ipn)$/.test(request.path),
   message: { success: false, message: 'Too many requests. Please try again later.' },
+});
+
+export const authRateLimit = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { success: false, message: 'Too many sign-in attempts. Please try again in 15 minutes.' },
 });
 
 export const passwordResetRateLimit = rateLimit({

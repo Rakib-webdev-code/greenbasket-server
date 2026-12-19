@@ -81,10 +81,8 @@ async function seed(): Promise<void> {
     } }, { upsert: true, runValidators: true });
   }
 
-  console.info('Demo credentials:');
-  console.info('Admin: admin@greenbasket.demo / Admin123');
-  for (const manager of stores) console.info(`Manager: ${manager.email} / Manager123 (${manager.store})`);
+  console.info('GreenBasket seed completed.');
 }
 
-seed().then(() => process.exit(0)).catch((error: unknown) => { console.error('Seed failed:', error); process.exit(1); });
+seed().then(() => process.exit(0)).catch(() => { console.error('GreenBasket seed failed.'); process.exit(1); });
 

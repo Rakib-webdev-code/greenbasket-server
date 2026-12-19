@@ -17,12 +17,12 @@ export const registerSchema = z.object({
   photoURL: z.string().url().optional(),
   password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter'),
   role: z.enum(['customer', 'manager']),
-});
-export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) });
-export const googleLoginSchema = z.object({ idToken: z.string().min(1), role: z.enum(['customer', 'manager']).default('customer') });
+}).strict();
+export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1) }).strict();
+export const googleLoginSchema = z.object({ idToken: z.string().min(1).max(10000), role: z.enum(['customer', 'manager']).default('customer') }).strict();
 const googleClient = new OAuth2Client();
-export const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) });
-export const resetPasswordSchema = z.object({ token: z.string().min(1), password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter') });
+export const forgotPasswordSchema = z.object({ email: z.string().trim().email().max(254) }).strict();
+export const resetPasswordSchema = z.object({ token: z.string().min(1).max(200), password: z.string().min(6).regex(/[A-Z]/, 'Password must contain an uppercase letter').regex(/[a-z]/, 'Password must contain a lowercase letter') }).strict();
 export const FORGOT_PASSWORD_MESSAGE = 'If an account exists for that email, password reset instructions have been sent.';
 
 function makeResetMailer() {
@@ -41,7 +41,7 @@ export async function requestPasswordReset(email: string): Promise<void> {
   const link = `${env.CLIENT_URL}/reset-password?token=${encodeURIComponent(token)}`;
   const mailer = makeResetMailer();
   if (mailer) await mailer.sendMail({ from: env.MAIL_FROM, to: user.email, subject: 'Reset your GreenBasket password', text: `Reset your password within 15 minutes: ${link}` });
-  else if (env.NODE_ENV === 'development') console.info(`GreenBasket password reset link for ${user.email}: ${link}`);
+  else if (env.NODE_ENV === 'development') console.info('Password reset email delivery is not configured.');
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {

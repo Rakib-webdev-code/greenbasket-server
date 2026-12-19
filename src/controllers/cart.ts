@@ -4,8 +4,8 @@ import { sendSuccess } from '../lib/response.js';
 import { addCartItem, clearCustomerCart, getCustomerCart, removeCartItem, setCartItem } from '../services/cart.js';
 
 const paramsSchema = z.object({ productId: z.union([z.string(), z.array(z.string())]).transform((id) => Array.isArray(id) ? id[0] : id).pipe(z.string().min(1)) });
-const addSchema = z.object({ productId: z.string(), quantity: z.number().int().positive() }).strict();
-const quantitySchema = z.object({ quantity: z.number().int().min(1) }).strict();
+const addSchema = z.object({ productId: z.string().refine((value) => /^[a-f\d]{24}$/i.test(value), 'Invalid product id'), quantity: z.number().int().min(1).max(999) }).strict();
+const quantitySchema = z.object({ quantity: z.number().int().min(1).max(999) }).strict();
 const userId = (req: Parameters<RequestHandler>[0]) => req.user!.id;
 export const getCartController: RequestHandler = async (req, res) => sendSuccess(res, { cart: await getCustomerCart(userId(req)) });
 export const addCartController: RequestHandler = async (req, res) => {
