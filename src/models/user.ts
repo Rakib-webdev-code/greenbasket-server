@@ -9,6 +9,8 @@ const userSchema = new Schema({
   resetTokenHash: { type: String, select: false },
   resetTokenExpires: { type: Date, select: false },
   photoURL: { type: String, default: '' },
+  phone: { type: String, default: '' },
+  address: { type: String, default: '' },
   role: { type: String, enum: ['admin', 'manager', 'customer'], required: true, default: 'customer' },
   status: { type: String, enum: ['active', 'inactive'], default: 'active', required: true },
 }, { timestamps: true });
