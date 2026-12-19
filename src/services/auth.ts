@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { OAuth2Client } from 'google-auth-library';
 import { createHash, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
+import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 import { connectDatabase } from '../config/database.js';
 import { ApiError } from '../middleware/error-handler.js';
@@ -63,8 +64,8 @@ export interface PublicUser {
   status: 'active' | 'inactive';
 }
 
-function toPublicUser(user: { id: string; name: string; email: string; photoURL?: string; role: PublicUser['role']; status: PublicUser['status'] }): PublicUser {
-  return { id: user.id, name: user.name, email: user.email, photoURL: user.photoURL ?? '', role: user.role, status: user.status };
+function toPublicUser(user: { id?: string; _id: mongoose.Types.ObjectId; name: string; email: string; photoURL?: string; role: PublicUser['role']; status: PublicUser['status'] }): PublicUser {
+  return { id: user.id ?? user._id.toString(), name: user.name, email: user.email, photoURL: user.photoURL ?? '', role: user.role, status: user.status };
 }
 
 export function createAuthCookieToken(userId: string): string {
@@ -97,7 +98,7 @@ export async function register(input: z.infer<typeof registerSchema>): Promise<P
 export async function login(input: z.infer<typeof loginSchema>): Promise<PublicUser> {
   await connectDatabase();
   const user = await User.findOne({ email: input.email.toLowerCase() }).select('+passwordHash');
-  if (!user || !(await bcrypt.compare(input.password, user.passwordHash))) {
+  if (!user || !(await bcrypt.compare(input.password, user.passwordHash as string))) {
     throw new ApiError(401, 'Invalid email or password');
   }
   if (user.status !== 'active') throw new ApiError(403, 'This account is inactive');

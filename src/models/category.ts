@@ -9,4 +9,4 @@ const categorySchema = new Schema({
 }, { timestamps: true });
 
 export type CategoryDocument = InferSchemaType<typeof categorySchema>;
-export const Category = models.Category ?? model('Category', categorySchema);
+export const Category = (models.Category as mongoose.Model<CategoryDocument> | undefined) ?? model<CategoryDocument>('Category', categorySchema);

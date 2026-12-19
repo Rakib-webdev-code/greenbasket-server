@@ -1,0 +1,20 @@
+import type { RequestHandler } from 'express';
+import { z } from 'zod';
+import { sendSuccess } from '../lib/response.js';
+import { createProductInput, createManagerProduct, deleteManagerProduct, getManagerStore, listManagerProducts, productQuery, storeInput, updateManagerProduct, updateProductInput, updateManagerStore } from '../services/manager.js';
+
+const idParams = z.object({ id: z.union([z.string(), z.array(z.string())]).transform((id) => Array.isArray(id) ? id[0] : id).pipe(z.string().min(1)) });
+const managerId = (request: Parameters<RequestHandler>[0]) => request.user!.id;
+export const getStoreController: RequestHandler = async (req, res) => sendSuccess(res, { store: await getManagerStore(managerId(req)) });
+export const patchStoreController: RequestHandler = async (req, res) => sendSuccess(res, { store: await updateManagerStore(managerId(req), storeInput.parse(req.body)) });
+export const managerProductsController: RequestHandler = async (req, res) => sendSuccess(res, { items: await listManagerProducts(managerId(req), productQuery.parse(req.query)) });
+export const createProductController: RequestHandler = async (req, res) => sendSuccess(res, { product: await createManagerProduct(managerId(req), createProductInput.parse(req.body)) }, 'Product created', 201);
+export const patchProductController: RequestHandler = async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  sendSuccess(res, { product: await updateManagerProduct(managerId(req), id, updateProductInput.parse(req.body)) });
+};
+export const deleteProductController: RequestHandler = async (req, res) => {
+  const { id } = idParams.parse(req.params);
+  await deleteManagerProduct(managerId(req), id);
+  sendSuccess(res, { deleted: true });
+};

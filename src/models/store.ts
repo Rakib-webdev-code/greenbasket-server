@@ -1,4 +1,4 @@
-import mongoose from 'mongoose';
+import mongoose, { type InferSchemaType } from 'mongoose';
 
 const { model, models, Schema } = mongoose;
 const storeSchema = new Schema({
@@ -8,4 +8,5 @@ const storeSchema = new Schema({
   description: { type: String, default: '' },
 }, { timestamps: true });
 
-export const Store = models.Store ?? model('Store', storeSchema);
+export type StoreDocument = InferSchemaType<typeof storeSchema>;
+export const Store = (models.Store as mongoose.Model<StoreDocument> | undefined) ?? model<StoreDocument>('Store', storeSchema);

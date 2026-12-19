@@ -43,4 +43,4 @@ productSchema.index({ price: 1 });
 productSchema.index({ createdAt: -1 });
 
 export type ProductDocument = InferSchemaType<typeof productSchema>;
-export const Product = models.Product ?? model('Product', productSchema);
+export const Product = (models.Product as mongoose.Model<ProductDocument> | undefined) ?? model<ProductDocument>('Product', productSchema);
