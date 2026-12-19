@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { sendSuccess } from '../lib/response.js';
 import { createProductInput, createManagerProduct, deleteManagerProduct, getManagerStore, listManagerProducts, productQuery, storeInput, updateManagerProduct, updateProductInput, updateManagerStore } from '../services/manager.js';
 import { listManagerOrders, managerOrderQuery, managerOrderStatusInput, updateManagerOrderStatus } from '../services/orders.js';
+import { managerOverview } from '../services/manager-overview.js';
 
 const idParams = z.object({ id: z.union([z.string(), z.array(z.string())]).transform((id) => Array.isArray(id) ? id[0] : id).pipe(z.string().min(1)) });
 const managerId = (request: Parameters<RequestHandler>[0]) => request.user!.id;
@@ -25,3 +26,4 @@ export const patchManagerOrderStatusController: RequestHandler = async (req,res)
   const { status } = managerOrderStatusInput.parse(req.body);
   sendSuccess(res,{order:await updateManagerOrderStatus(managerId(req),id,status)});
 };
+export const managerOverviewController: RequestHandler = async (req,res) => sendSuccess(res,await managerOverview(managerId(req)));
