@@ -29,7 +29,7 @@ export async function initSslPayment(input: InitSslPaymentInput): Promise<string
     throw new ApiError(502, 'Could not connect to SSLCommerz; please retry checkout');
   }
   const result = await response.json().catch(() => null) as GatewayInitResponse | null;
-  if (!response.ok || result?.status !== 'SUCCESS' || !result.GatewayPageURL) throw new ApiError(502, result?.failedreason || 'SSLCommerz could not start the payment');
+  if (!response.ok || result?.status !== 'SUCCESS' || !result.GatewayPageURL) throw new ApiError(502, 'SSLCommerz could not start the payment');
   return result.GatewayPageURL;
 }
 
