@@ -30,14 +30,14 @@ export async function managerOverview(managerId: string) {
     { $project: { _id: 0 } },
   ];
   const salesPipeline: PipelineStage[] = [
-    { $match: { storeId, createdAt: { $gte: start }, paymentStatus: 'paid', status: { $ne: 'cancelled' } } },
-    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Dhaka' } }, sales: { $sum: '$total' }, orders: { $sum: 1 } } },
+    { $match: { storeId, createdAt: { $gte: start }, status: { $ne: 'cancelled' } } },
+    { $group: { _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt', timezone: 'Asia/Dhaka' } }, sales: { $sum: { $cond: [{ $eq: ['$paymentStatus','paid'] },'$total',0] } }, orders: { $sum: 1 } } },
     { $sort: { _id: 1 } },
   ];
   const statusPipeline: PipelineStage[] = [{ $match: { storeId } }, { $group: { _id: '$status', count: { $sum: 1 } } }, { $sort: { _id: 1 } }];
   const topProductsPipeline: PipelineStage[] = [
-    { $match: { storeId, paymentStatus: 'paid', status: { $ne: 'cancelled' } } }, { $unwind: '$items' },
-    { $group: { _id: '$items.productId', name: { $first: '$items.name' }, quantity: { $sum: '$items.quantity' }, revenue: { $sum: { $multiply: [{ $ifNull: ['$items.discountPrice', '$items.price'] }, '$items.quantity'] } } } },
+    { $match: { storeId, status: { $ne: 'cancelled' } } }, { $unwind: '$items' },
+    { $group: { _id: '$items.productId', name: { $first: '$items.name' }, quantity: { $sum: '$items.quantity' }, revenue: { $sum: { $cond: [{ $eq: ['$paymentStatus','paid'] },{ $multiply: [{ $ifNull: ['$items.discountPrice', '$items.price'] }, '$items.quantity'] },0] } } } },
     { $sort: { quantity: -1, name: 1 } }, { $limit: 5 },
   ];
   const [products, orders, salesRows, statusRows, topProducts] = await Promise.all([
