@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express';
 import { z } from 'zod';
 import { sendSuccess } from '../lib/response.js';
 import { createProductInput, createManagerProduct, deleteManagerProduct, getManagerStore, listManagerProducts, productQuery, storeInput, updateManagerProduct, updateProductInput, updateManagerStore } from '../services/manager.js';
+import { listManagerOrders, managerOrderQuery, managerOrderStatusInput, updateManagerOrderStatus } from '../services/orders.js';
 
 const idParams = z.object({ id: z.union([z.string(), z.array(z.string())]).transform((id) => Array.isArray(id) ? id[0] : id).pipe(z.string().min(1)) });
 const managerId = (request: Parameters<RequestHandler>[0]) => request.user!.id;
@@ -17,4 +18,10 @@ export const deleteProductController: RequestHandler = async (req, res) => {
   const { id } = idParams.parse(req.params);
   await deleteManagerProduct(managerId(req), id);
   sendSuccess(res, { deleted: true });
+};
+export const managerOrdersController: RequestHandler = async (req,res) => sendSuccess(res,{items:await listManagerOrders(managerId(req),managerOrderQuery.parse(req.query).status)});
+export const patchManagerOrderStatusController: RequestHandler = async (req,res) => {
+  const { id } = idParams.parse(req.params);
+  const { status } = managerOrderStatusInput.parse(req.body);
+  sendSuccess(res,{order:await updateManagerOrderStatus(managerId(req),id,status)});
 };
