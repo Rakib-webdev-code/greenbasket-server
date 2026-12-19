@@ -2,6 +2,7 @@ import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import express, { type RequestHandler } from 'express';
 import * as helmetModule from 'helmet';
+import { connectDatabase } from './config/database.js';
 import { env } from './config/env.js';
 import { sendSuccess } from './lib/response.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
@@ -30,6 +31,16 @@ app.use('/api', apiRateLimit);
 
 app.get('/api/health', (_request, response) => {
   sendSuccess(response, { status: 'ok' });
+});
+
+// Serverless (Vercel): ensure the cached Mongo connection exists before any DB-backed route runs.
+app.use('/api', async (_request, _response, next) => {
+  try {
+    await connectDatabase();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.use('/api/auth', authRouter);
