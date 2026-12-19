@@ -10,6 +10,7 @@ import { apiRateLimit } from './middleware/rate-limit.js';
 import { authRouter } from './routes/auth.js';
 import { catalogRouter } from './routes/catalog.js';
 import { uploadRouter } from './routes/uploads.js';
+import { managerRouter } from './routes/manager.js';
 
 type HelmetFactory = (options?: Record<string, unknown>) => RequestHandler;
 
@@ -45,6 +46,7 @@ app.use('/api', async (_request, _response, next) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api', catalogRouter);
+app.use('/api/manager', managerRouter);
 app.use('/api/upload', uploadRouter);
 
 app.use(notFoundHandler);
