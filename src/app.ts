@@ -47,9 +47,9 @@ app.use('/api', async (_request, _response, next) => {
 
 app.use('/api/auth', authRouter);
 app.use('/api', catalogRouter);
+app.use('/api/upload', uploadRouter);
 app.use('/api/manager', managerRouter);
 app.use('/api/cart', cartRouter);
-app.use('/api/upload', uploadRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
