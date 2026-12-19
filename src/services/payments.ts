@@ -45,7 +45,7 @@ function safeGatewayResponse(value: unknown) {
   }
   return JSON.stringify(allowed).slice(0, 1900);
 }
-async function validateGateway(fields: CallbackFields, expectedAmount: number): Promise<ValidationResult> {
+async function validateGateway(fields: CallbackFields, expectedAmount: number, acceptedStatuses: readonly string[]): Promise<ValidationResult> {
   assertPaymentConfigured();
   if (!fields.valId) throw new ApiError(400, 'SSLCommerz validation id is missing');
   const url = new URL(`${gatewayBase()}/validator/api/validationserverAPI.php`);
@@ -59,7 +59,8 @@ async function validateGateway(fields: CallbackFields, expectedAmount: number): 
   const result = await response.json().catch(() => null) as ValidationResult | null;
   if (!response.ok || !result) throw new ApiError(502, 'Could not validate payment with SSLCommerz');
   const amount = Number(result.amount);
-  if (!['VALID','VALIDATED'].includes(result.status ?? '') || result.tran_id !== fields.tranId || !Number.isFinite(amount) || Math.abs(amount - expectedAmount) > 0.01 || result.currency !== 'BDT') {
+  const status = result.status?.toUpperCase() ?? '';
+  if (!acceptedStatuses.includes(status) || result.tran_id !== fields.tranId || result.val_id !== fields.valId || !Number.isFinite(amount) || Math.abs(amount - expectedAmount) > 0.01 || result.currency !== 'BDT') {
     throw new ApiError(400, 'SSLCommerz payment validation did not match this order');
   }
   return result;
@@ -84,7 +85,7 @@ export async function completeSuccessfulPayment(fields: CallbackFields) {
     return 'paid' as const;
   }
   if (transaction.status !== 'unpaid') return transaction.status;
-  const validation = await validateGateway(fields, transaction.amount);
+  const validation = await validateGateway(fields, transaction.amount, ['VALID', 'VALIDATED']);
   const changed = await Transaction.updateOne({ _id: transaction._id, status: 'unpaid' }, { $set: { status: 'paid', valId: validation.val_id ?? fields.valId, bankTranId: validation.bank_tran_id ?? fields.bankTranId, paidAt: new Date(), gatewayResponse: safeGatewayResponse(validation) } });
   if (changed.modifiedCount === 1) {
     await Order.updateMany({ tranId: fields.tranId, status: { $ne: 'cancelled' } }, { $set: { paymentStatus: 'paid' } });
@@ -95,13 +96,18 @@ export async function completeSuccessfulPayment(fields: CallbackFields) {
 }
 export async function failPayment(fields: CallbackFields, status: 'failed'|'cancelled') {
   const transaction = await transactionForCallback(fields.tranId);
+  if (transaction.status === 'paid') return 'paid' as const;
+  const acceptedStatuses = status === 'failed' ? ['FAILED'] : ['CANCEL', 'CANCELLED', 'CANCELED'];
+  const validation = await validateGateway(fields, transaction.amount, acceptedStatuses);
+  if (fields.status && fields.status.toUpperCase() !== validation.status?.toUpperCase()) {
+    throw new ApiError(400, 'SSLCommerz callback status did not match gateway validation');
+  }
   if (transaction.status === 'failed' || transaction.status === 'cancelled') {
     await cancelOrdersAndRestoreStock(transaction.orderIds);
     return transaction.status;
   }
   if (transaction.status !== 'unpaid') return transaction.status;
-  if (fields.amount !== undefined && Math.abs(fields.amount - transaction.amount) > 0.01) throw new ApiError(400, 'Payment amount does not match transaction');
-  const changed = await Transaction.updateOne({ _id: transaction._id, status: 'unpaid' }, { $set: { status, gatewayResponse: safeGatewayResponse({ ...fields, status }) } });
+  const changed = await Transaction.updateOne({ _id: transaction._id, status: 'unpaid' }, { $set: { status, valId: validation.val_id, bankTranId: validation.bank_tran_id ?? fields.bankTranId, gatewayResponse: safeGatewayResponse(validation) } });
   if (changed.modifiedCount === 1) {
     await cancelOrdersAndRestoreStock(transaction.orderIds);
     return status;

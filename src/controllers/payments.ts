@@ -7,7 +7,7 @@ import { completeSuccessfulPayment,failPayment,getPaymentStatus,type CallbackFie
 
 const optionalAmount = z.preprocess((value)=>value===''||value===undefined?undefined:value,z.coerce.number().positive().optional());
 const callbackSchema = z.object({
-  tran_id: z.string().min(1), val_id: z.string().optional(), amount: optionalAmount, currency: z.string().optional(), bank_tran_id: z.string().optional(), status: z.string().optional(),
+  tran_id: z.string().trim().min(1).max(30), val_id: z.string().trim().max(50).optional(), amount: z.preprocess((value)=>value===''||value===undefined?undefined:value,z.coerce.number().positive().max(100000000).optional()), currency: z.string().max(3).optional(), bank_tran_id: z.string().max(80).optional(), status: z.string().max(20).optional(),
 }).passthrough();
 function callbackFields(body: unknown): CallbackFields {
   const parsed = callbackSchema.parse(body);
@@ -37,8 +37,13 @@ export const paymentCancelController: RequestHandler = async(req,res) => {
 };
 export const paymentIpnController: RequestHandler = async(req,res) => {
   const fields=callbackFields(req.body);
-  const status=await completeSuccessfulPayment(fields);
-  if(status!=='paid') throw new ApiError(409,'Payment is no longer payable');
+  const gatewayStatus=fields.status?.toUpperCase();
+  const status=gatewayStatus==='FAILED'
+    ? await failPayment(fields,'failed')
+    : ['CANCEL','CANCELLED','CANCELED'].includes(gatewayStatus ?? '')
+      ? await failPayment(fields,'cancelled')
+      : await completeSuccessfulPayment(fields);
+  if(status!=='paid' && status!=='failed' && status!=='cancelled') throw new ApiError(409,'Payment is no longer payable');
   sendSuccess(res,{received:true,status});
 };
 const statusParams=z.object({tranId:z.string().min(1).max(200)});

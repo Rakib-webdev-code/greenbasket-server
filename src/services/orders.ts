@@ -64,16 +64,17 @@ export async function updateManagerOrderStatus(managerId: string,id: string,stat
   const order = await Order.findOne({ _id: id, storeId: store._id });
   if (!order) throw new ApiError(404,'Order not found');
   if (!nextStatuses[order.status as (typeof orderStatuses)[number]].includes(status)) throw new ApiError(400,`Order cannot move from ${order.status} to ${status}`);
-  order.status = status;
-  if (status === 'delivered' && order.paymentMethod === 'cod') order.paymentStatus = 'paid';
-  await order.save();
+  const update: { status: typeof status; paymentStatus?: 'paid' } = { status };
+  if (status === 'delivered' && order.paymentMethod === 'cod') update.paymentStatus = 'paid';
+  const updatedOrder = await Order.findOneAndUpdate({ _id: order._id, storeId: store._id, status: order.status }, { $set: update }, { new: true });
+  if (!updatedOrder) throw new ApiError(409, 'Order status changed; refresh and try again');
   if (status === 'cancelled') {
-    await restoreOrderStock(order);
-    const activeOrder = await Order.exists({ tranId: order.tranId, status: { $ne: 'cancelled' } });
-    if (!activeOrder) await Transaction.updateOne({ tranId: order.tranId, status: 'unpaid' },{ $set: { status: 'cancelled' } });
+    await restoreOrderStock(updatedOrder);
+    const activeOrder = await Order.exists({ tranId: updatedOrder.tranId, status: { $ne: 'cancelled' } });
+    if (!activeOrder) await Transaction.updateOne({ tranId: updatedOrder.tranId, status: 'unpaid' },{ $set: { status: 'cancelled' } });
   }
-  if (status === 'delivered' && order.paymentMethod === 'cod') {
-    await Transaction.updateOne({ tranId: order.tranId, method: 'cod', status: 'unpaid' },{ $set: { status: 'paid', paidAt: new Date() } });
+  if (status === 'delivered' && updatedOrder.paymentMethod === 'cod') {
+    await Transaction.updateOne({ tranId: updatedOrder.tranId, method: 'cod', status: 'unpaid' },{ $set: { status: 'paid', paidAt: new Date() } });
   }
-  return order;
+  return updatedOrder;
 }

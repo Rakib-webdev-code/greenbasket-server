@@ -60,7 +60,6 @@ export async function initSslPayment(tranId: string, amount: number, customer: P
   }
   const result = typeof payload === 'object' && payload !== null ? payload as Record<string, unknown> : {};
   if (!response.ok || result.status !== 'SUCCESS' || typeof result.GatewayPageURL !== 'string' || !result.GatewayPageURL) {
-    if (typeof result.failedreason === 'string') console.error('SSLCommerz payment initialization failed:', result.failedreason);
     throw new ApiError(502, 'Could not start the payment');
   }
   return result.GatewayPageURL;
