@@ -490,7 +490,10 @@ async function seed(): Promise<void> {
 
 seed()
   .then(() => process.exit(0))
-  .catch(() => {
-    console.error("GreenBasket seed failed.");
+  .catch((error: unknown) => {
+    console.error(
+      "GreenBasket seed failed:",
+      error instanceof Error ? error.message : String(error),
+    );
     process.exit(1);
   });
