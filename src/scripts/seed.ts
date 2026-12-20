@@ -4,6 +4,9 @@ import { Category } from '../models/category.js';
 import { Product } from '../models/product.js';
 import { Store } from '../models/store.js';
 import { User } from '../models/user.js';
+import { Order } from '../models/order.js';
+import { Transaction } from '../models/transaction.js';
+import { computeTotals } from '../lib/pricing.js';
 
 const categories = [
   ['Vegetables', 'vegetables'], ['Fruits', 'fruits'], ['Dairy & Eggs', 'dairy-eggs'],
@@ -11,7 +14,7 @@ const categories = [
   ['Snacks', 'snacks'], ['Staples', 'staples'], ['Spices', 'spices'], ['Household', 'household'],
 ] as const;
 
-const demoPassword = { admin: 'Admin123', manager: 'Manager123' };
+const demoPassword = { admin: 'Admin123', manager: 'Manager123', customer: 'Customer123' };
 const stores = [
   { email: 'manager.gulshan@greenbasket.demo', name: 'Ayesha Rahman', store: 'Gulshan Fresh Mart', address: 'Gulshan 2, Dhaka' },
   { email: 'manager.dhanmondi@greenbasket.demo', name: 'Karim Hasan', store: 'Dhanmondi Daily Bazaar', address: 'Dhanmondi 27, Dhaka' },
@@ -81,7 +84,46 @@ async function seed(): Promise<void> {
     } }, { upsert: true, runValidators: true });
   }
 
+  const customerHash = await bcrypt.hash(demoPassword.customer, 12);
+  const customer = await User.findOneAndUpdate({ email: 'customer@greenbasket.demo' }, { $set: { name: 'Demo Customer', passwordHash: customerHash, role: 'customer', status: 'active', phone: '01700000000', address: 'House 12, Road 5, Dhaka' } }, { upsert: true, new: true, setDefaultsOnInsert: true });
+  const products = await Product.find({ storeId: { $in: storeIds } }).sort({ name: 1 }).lean();
+  const demos = [
+    ['delivered','cod'],['delivered','sslcommerz'],['out_for_delivery','cod'],['out_for_delivery','sslcommerz'],['processing','cod'],['processing','sslcommerz'],
+    ['confirmed','cod'],['confirmed','sslcommerz'],['pending','cod'],['pending','sslcommerz'],['cancelled','cod'],['cancelled','sslcommerz'],
+    ['delivered','cod'],['delivered','sslcommerz'],['processing','cod'],['confirmed','sslcommerz'],['pending','cod'],['cancelled','cod'],
+  ] as const;
+  const orderTime = (daysAgo: number): Date => {
+    const now = new Date();
+    const dhaka = new Date(now.getTime() + 6 * 60 * 60 * 1000);
+    dhaka.setUTCDate(dhaka.getUTCDate() - daysAgo);
+    dhaka.setUTCHours(3 + (daysAgo % 12), 15 + (daysAgo % 40), 0, 0);
+    return new Date(dhaka.getTime() - 6 * 60 * 60 * 1000);
+  };
+  for (const [index, [status, method]] of demos.entries()) {
+    const storeIndex = index % storeIds.length;
+    const storeProducts = products.filter((product) => String(product.storeId) === storeIds[storeIndex]);
+    const selected = [storeProducts[index % storeProducts.length], storeProducts[(index + 5) % storeProducts.length]].filter((product, productIndex, list) => product && list.findIndex((candidate) => String(candidate._id) === String(product._id)) === productIndex);
+    if (selected.length === 0) throw new Error(`No seeded products for demo store ${storeIndex + 1}`);
+    const snapshots = selected.map((product) => ({ productId: product._id, name: product.name, image: product.image, unit: product.unit, price: product.price, ...(product.discountPrice == null ? {} : { discountPrice: product.discountPrice }), quantity: 1 + ((index + selected.indexOf(product)) % 3) }));
+    const totals = computeTotals(snapshots);
+    const tranId = `GB-DEMO-CHECKOUT-${String(index + 1).padStart(2, '0')}`;
+    const orderNo = `GB-DEMO-ORDER-${String(index + 1).padStart(2, '0')}`;
+    const paymentStatus = method === 'sslcommerz' || (method === 'cod' && status === 'delivered') ? 'paid' : 'unpaid';
+    const createdAt = orderTime(index % 14);
+    const order = await Order.findOneAndUpdate({ orderNo }, { $set: {
+      customerId: customer._id, storeId: storeIds[storeIndex], tranId, items: snapshots,
+      subtotal: totals.subtotal, discount: totals.discount, deliveryCharge: totals.deliveryCharge, total: totals.total,
+      delivery: { name: 'Demo Customer', phone: '01700000000', address: 'House 12, Road 5, Dhaka' },
+      paymentMethod: method, paymentStatus, status, createdAt, updatedAt: createdAt,
+    } }, { upsert: true, new: true, runValidators: true });
+    await Transaction.findOneAndUpdate({ tranId }, { $set: {
+      customerId: customer._id, orderIds: [order._id], orderNos: [orderNo], amount: totals.total,
+      method, status: paymentStatus, ...(paymentStatus === 'paid' ? { paidAt: createdAt } : { paidAt: undefined }), createdAt, updatedAt: createdAt,
+    } }, { upsert: true, runValidators: true });
+  }
+
   console.info('GreenBasket seed completed.');
+  console.info(`Demo credentials: admin@greenbasket.demo / ${demoPassword.admin}; manager emails / ${demoPassword.manager}; customer@greenbasket.demo / ${demoPassword.customer}`);
 }
 
 seed().then(() => process.exit(0)).catch(() => { console.error('GreenBasket seed failed.'); process.exit(1); });
