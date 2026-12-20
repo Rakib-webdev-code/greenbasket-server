@@ -49,6 +49,9 @@ const nextStatuses: Record<(typeof orderStatuses)[number], readonly (typeof orde
   pending: ['confirmed','cancelled'], confirmed: ['processing','cancelled'], processing: ['ready_for_delivery'],
   ready_for_delivery: ['out_for_delivery'], out_for_delivery: ['delivered'], delivered: [], cancelled: [],
 };
+export function canTransitionOrderStatus(from: z.infer<typeof orderStatusFilter>, to: z.infer<typeof orderStatusFilter>): boolean {
+  return nextStatuses[from].includes(to);
+}
 async function ownManagerStore(managerId: string) {
   const store = await Store.findOne({ managerId: new mongoose.Types.ObjectId(managerId) }).select('_id').lean<{ _id: mongoose.Types.ObjectId }|null>();
   if (!store) throw new ApiError(404,'Store not found');
@@ -63,7 +66,7 @@ export async function updateManagerOrderStatus(managerId: string,id: string,stat
   const store = await ownManagerStore(managerId);
   const order = await Order.findOne({ _id: id, storeId: store._id });
   if (!order) throw new ApiError(404,'Order not found');
-  if (!nextStatuses[order.status as (typeof orderStatuses)[number]].includes(status)) throw new ApiError(400,`Order cannot move from ${order.status} to ${status}`);
+  if (!canTransitionOrderStatus(order.status as (typeof orderStatuses)[number], status)) throw new ApiError(400,`Order cannot move from ${order.status} to ${status}`);
   const update: { status: typeof status; paymentStatus?: 'paid' } = { status };
   if (status === 'delivered' && order.paymentMethod === 'cod') update.paymentStatus = 'paid';
   const updatedOrder = await Order.findOneAndUpdate({ _id: order._id, storeId: store._id, status: order.status }, { $set: update }, { new: true });
