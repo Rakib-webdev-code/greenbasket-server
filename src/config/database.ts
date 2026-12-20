@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
-import { env } from './env.js';
+import mongoose from "mongoose";
+import { env } from "./env.js";
 
 interface MongooseCache {
   connection: typeof mongoose | null;
@@ -19,10 +19,12 @@ export async function connectDatabase(): Promise<typeof mongoose> {
   if (cache.connection) return cache.connection;
 
   if (!cache.promise) {
-    cache.promise = mongoose.connect(env.MONGODB_URI).catch((error: unknown) => {
-      cache.promise = null;
-      throw error;
-    });
+    cache.promise = mongoose
+      .connect(env.MONGODB_URI)
+      .catch((error: unknown) => {
+        cache.promise = null;
+        throw error;
+      });
   }
 
   cache.connection = await cache.promise;
